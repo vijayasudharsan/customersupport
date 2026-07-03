@@ -179,7 +179,7 @@ const ArticleManager = () => {
         <div className="p-gutter flex-1 space-y-lg overflow-y-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-md">
             <div>
-              <h2 className="font-headline-lg text-headline-lg mb-xs">Knowledge Base Manager</h2>
+              <h2 className="font-headline-lg text-headline-lg mb-xs font-bold text-black">Knowledge Base Manager</h2>
               <p className="text-on-surface-variant">
                 {isAdmin
                   ? 'Create and manage help articles for any company.'

@@ -41,18 +41,7 @@ export default function TicketModal({ isOpen, onClose, onSubmit, newTicket, setN
               />
             </div>
             
-            <div>
-              <label className="block font-label-md text-on-surface-variant mb-xs">Urgency / Priority</label>
-              <select
-                value={newTicket.priority}
-                onChange={(e) => setNewTicket({ ...newTicket, priority: e.target.value })}
-                className="w-full bg-surface-container-low border border-outline-variant rounded-xl px-md py-sm font-body-md focus:ring-2 focus:ring-secondary focus:border-transparent outline-none transition-all"
-              >
-                <option value="Low">Low</option>
-                <option value="Medium">Medium</option>
-                <option value="High">High</option>
-              </select>
-            </div>
+            
           </div>
           
           <div>
