@@ -66,8 +66,13 @@ const suggestReply = async (ticketId) => {
 
 // 8. Get all users with the role of 'Agent' (GET)
 const getAgents = async () => {
-  // Pointing to your auth route where users are managed
   const response = await axios.get(`${import.meta.env.VITE_API_URL}/api/auth/agents`, getAuthHeaders());
+  return response.data;
+};
+
+// 9. Get all organizations (for Admin org-filter) (GET)
+const getOrganizations = async () => {
+  const response = await axios.get(`${import.meta.env.VITE_API_URL}/api/auth/organizations`, getAuthHeaders());
   return response.data;
 };
 
@@ -76,10 +81,11 @@ const ticketService = {
   getTickets,
   updateTicket,
   deleteTicket,
-  getReplies, 
-  addReply,   
+  getReplies,
+  addReply,
   suggestReply,
-  getAgents // <-- Exported here!
+  getAgents,
+  getOrganizations,
 };
 
 export default ticketService;

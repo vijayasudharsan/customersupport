@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  PieChart, Pie, Cell, 
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer 
+import {
+  PieChart, Pie, Cell,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer
 } from 'recharts';
 import ticketService from '../services/ticketService';
 import Sidebar from './stitch/Sidebar';
@@ -48,7 +48,7 @@ const AdminControl = () => {
     const userId = sessionStorage.getItem('userId');
 
     if (role !== 'Admin') {
-      navigate('/dashboard'); 
+      navigate('/dashboard');
     } else {
       fetchGlobalTickets();
       fetchAgents();
@@ -70,8 +70,15 @@ const AdminControl = () => {
     };
 
     const handleTicketUpdate = (updatedTicket) => {
-      setTickets(prev => prev.map(t => t._id === updatedTicket._id ? updatedTicket : t));
-      setActiveTicket(prev => prev && prev._id === updatedTicket._id ? updatedTicket : prev);
+      if (updatedTicket.status === 'Closed') {
+        // Remove closed ticket from active list and redirect to Previous Queries
+        setTickets(prev => prev.filter(t => t._id !== updatedTicket._id));
+        setActiveTicket(prev => prev && prev._id === updatedTicket._id ? null : prev);
+        navigate('/archive');
+      } else {
+        setTickets(prev => prev.map(t => t._id === updatedTicket._id ? updatedTicket : t));
+        setActiveTicket(prev => prev && prev._id === updatedTicket._id ? updatedTicket : prev);
+      }
     };
 
     const handleTicketDelete = ({ id }) => {
@@ -80,20 +87,20 @@ const AdminControl = () => {
     };
 
     socket.on('new_ticket_created', handleNewTicket);
-    socket.on('ticket_updated',     handleTicketUpdate);
-    socket.on('ticket_assigned',    handleTicketUpdate);
-    socket.on('ticket_resolved',    handleTicketUpdate);
-    socket.on('ticket_urgent',      handleTicketUpdate);
-    socket.on('ticket_deleted',     handleTicketDelete);
+    socket.on('ticket_updated', handleTicketUpdate);
+    socket.on('ticket_assigned', handleTicketUpdate);
+    socket.on('ticket_resolved', handleTicketUpdate);
+    socket.on('ticket_urgent', handleTicketUpdate);
+    socket.on('ticket_deleted', handleTicketDelete);
 
     return () => {
       socket.off('connect', onConnect);
       socket.off('new_ticket_created', handleNewTicket);
-      socket.off('ticket_updated',     handleTicketUpdate);
-      socket.off('ticket_assigned',    handleTicketUpdate);
-      socket.off('ticket_resolved',    handleTicketUpdate);
-      socket.off('ticket_urgent',      handleTicketUpdate);
-      socket.off('ticket_deleted',     handleTicketDelete);
+      socket.off('ticket_updated', handleTicketUpdate);
+      socket.off('ticket_assigned', handleTicketUpdate);
+      socket.off('ticket_resolved', handleTicketUpdate);
+      socket.off('ticket_urgent', handleTicketUpdate);
+      socket.off('ticket_deleted', handleTicketDelete);
     };
   }, [navigate]);
 
@@ -117,8 +124,8 @@ const AdminControl = () => {
 
     const priorityCounts = tickets.reduce((acc, ticket) => {
       if (ticket.status !== 'Closed' && ticket.status !== 'Resolved') {
-          const priority = ticket.priority || 'Medium';
-          acc[priority] = (acc[priority] || 0) + 1;
+        const priority = ticket.priority || 'Medium';
+        acc[priority] = (acc[priority] || 0) + 1;
       }
       return acc;
     }, { 'Urgent': 0, 'High': 0, 'Medium': 0, 'Low': 0 });
@@ -126,14 +133,14 @@ const AdminControl = () => {
 
   }, [tickets]);
 
-const fetchGlobalTickets = async () => {
+  const fetchGlobalTickets = async () => {
     setLoading(true);
     try {
       const data = await ticketService.getTickets();
-      
+
       // THE FIX: Check if data is an array. If not, look inside it for the array.
       const safeArray = Array.isArray(data) ? data : (data?.tickets || data?.data || []);
-      
+
       setTickets(safeArray);
     } catch (error) {
       console.error("Failed to sync global cluster data", error);
@@ -143,7 +150,7 @@ const fetchGlobalTickets = async () => {
     }
   };
 
-const fetchAgents = async () => {
+  const fetchAgents = async () => {
     try {
       const data = await ticketService.getAgents();
       setAgents(data);
@@ -161,10 +168,16 @@ const fetchAgents = async () => {
       'Closed': 'Open'
     };
     const nextStatus = statusWorkflow[currentStatus] || 'Open';
-    
+
     try {
       const updated = await ticketService.updateTicket(id, { status: nextStatus });
-      setTickets(tickets.map((t) => (t._id === id ? updated : t)));
+      if (nextStatus === 'Closed') {
+        // Remove from active list and redirect to Previous Queries
+        setTickets(prev => prev.filter(t => t._id !== id));
+        navigate('/archive');
+      } else {
+        setTickets(tickets.map((t) => (t._id === id ? updated : t)));
+      }
     } catch (err) {
       console.error('Data state synchronization failure during status transition.');
     }
@@ -172,7 +185,7 @@ const fetchAgents = async () => {
   const executeAssign = async (ticketId, agentId) => {
     try {
       // Re-use your existing updateTicket logic!
-      const updated = await ticketService.updateTicket(ticketId, { 
+      const updated = await ticketService.updateTicket(ticketId, {
         assignedTo: agentId,
         status: 'In Progress' // Usually, assigning a ticket moves it to In Progress
       });
@@ -192,7 +205,7 @@ const fetchAgents = async () => {
     try {
       await ticketService.deleteTicket(ticketToDelete);
       setTickets(tickets.filter((t) => t._id !== ticketToDelete));
-      setTicketToDelete(null); 
+      setTicketToDelete(null);
     } catch (err) {
       console.error('Purge execution failed.');
       setTicketToDelete(null);
@@ -227,19 +240,19 @@ const fetchAgents = async () => {
 
   const handleSendReply = async (e) => {
     e.preventDefault();
-    if (!replyText.trim() && !attachment) return; 
-    
+    if (!replyText.trim() && !attachment) return;
+
     try {
       const newReply = await ticketService.addReply(activeTicket._id, replyText, attachment);
-      setReplies([...replies, newReply]); 
-      setReplyText(''); 
-      setAttachment(null); 
+      setReplies([...replies, newReply]);
+      setReplyText('');
+      setAttachment(null);
     } catch (error) {
       console.error("Failed to send reply", error);
     }
   };
 
-// Dynamic Computing of Filters and Priority Sorting
+  // Dynamic Computing of Filters and Priority Sorting
   const getFilteredTickets = () => {
     let results = tickets.filter((ticket) => {
       const matchesStatus = statusFilter === 'All' || ticket.status === statusFilter;
@@ -262,9 +275,9 @@ const fetchAgents = async () => {
 
     return results.sort((a, b) => {
       const priorityWeights = { 'Urgent': 1, 'High': 2, 'Medium': 3, 'Low': 4 };
-      const weightA = priorityWeights[a.priority] || 3; 
-      const weightB = priorityWeights[b.priority] || 3; 
-      
+      const weightA = priorityWeights[a.priority] || 3;
+      const weightB = priorityWeights[b.priority] || 3;
+
       if (weightA !== weightB) return weightA - weightB;
       return new Date(b.createdAt) - new Date(a.createdAt);
     });
@@ -305,7 +318,7 @@ const fetchAgents = async () => {
 
   return (
     <div className="bg-surface text-on-surface font-body-md min-h-screen">
-      <Sidebar 
+      <Sidebar
         role="Admin"
         userName="Admin Profile"
         userEmail="Online"
@@ -314,21 +327,21 @@ const fetchAgents = async () => {
       />
 
       <main className="ml-64 min-h-screen flex flex-col bg-surface-container-lowest">
-        <Header 
+        <Header
           role="Admin"
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
         />
 
         <div className="p-gutter flex-1 space-y-lg overflow-y-auto custom-scrollbar">
-          
+
           {/* SECTION 1: Metrics & Visualizations */}
           <div>
             <h2 className="font-headline-lg text-headline-lg font-bold text-slate-900 mb-xs">
-  Command Center
-</h2>
+              Command Center
+            </h2>
             <p className="text-on-surface-variant mb-md">High-level overview of support queue health and workload.</p>
-            
+
             {loading ? (
               <div className="p-xl text-center text-on-surface-variant animate-pulse">
                 Crunching numbers and generating charts...
@@ -357,7 +370,7 @@ const fetchAgents = async () => {
                             ))}
                           </Pie>
                           <Tooltip contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
-                          <Legend verticalAlign="bottom" height={36}/>
+                          <Legend verticalAlign="bottom" height={36} />
                         </PieChart>
                       </ResponsiveContainer>
                     </div>
@@ -372,7 +385,7 @@ const fetchAgents = async () => {
                           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                           <XAxis dataKey="name" tickLine={false} axisLine={false} />
                           <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
-                          <Tooltip cursor={{fill: 'rgba(0,0,0,0.05)'}} contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}/>
+                          <Tooltip cursor={{ fill: 'rgba(0,0,0,0.05)' }} contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }} />
                           <Bar dataKey="Active" radius={[4, 4, 0, 0]}>
                             {priorityData.map((entry, index) => (
                               <Cell key={`cell-${index}`} fill={PRIORITY_COLORS[entry.name] || '#8884d8'} />
@@ -396,18 +409,17 @@ const fetchAgents = async () => {
                 <h3 className="font-headline-lg text-headline-lg mb-xs">Global Ticket Master List</h3>
                 <p className="text-on-surface-variant">Global multi-tenant incident management console.</p>
               </div>
-              
+
               <div className="flex flex-wrap items-center gap-sm">
                 <div className="flex bg-surface-container rounded-lg p-xs border border-outline-variant">
                   {['All', 'Open', 'In Progress', 'Resolved', 'Closed'].map((status) => (
                     <button
                       key={status}
                       onClick={() => setStatusFilter(status)}
-                      className={`px-md py-xs text-label-md rounded transition-all cursor-pointer ${
-                        statusFilter === status
-                          ? 'bg-surface-container-lowest shadow-sm text-secondary font-bold'
-                          : 'text-on-surface-variant hover:bg-surface-container-high'
-                      }`}
+                      className={`px-md py-xs text-label-md rounded transition-all cursor-pointer ${statusFilter === status
+                        ? 'bg-surface-container-lowest shadow-sm text-secondary font-bold'
+                        : 'text-on-surface-variant hover:bg-surface-container-high'
+                        }`}
                     >
                       {status}
                     </button>
@@ -417,20 +429,18 @@ const fetchAgents = async () => {
                 <div className="h-8 w-px bg-outline-variant mx-xs"></div>
 
                 <div className="flex bg-surface-container rounded-lg p-xs border border-outline-variant">
-                  {['All','Urgent', 'High', 'Medium', 'Low'].map((priority) => (
+                  {['All', 'Urgent', 'High', 'Medium', 'Low'].map((priority) => (
                     <button
                       key={priority}
                       onClick={() => setPriorityFilter(priority)}
-                      className={`px-md py-xs text-label-md rounded transition-all flex items-center gap-xs cursor-pointer ${
-                        priorityFilter === priority
-                          ? 'bg-surface-container-lowest shadow-sm text-secondary font-bold'
-                          : 'text-on-surface-variant hover:bg-surface-container-high'
-                      }`}
+                      className={`px-md py-xs text-label-md rounded transition-all flex items-center gap-xs cursor-pointer ${priorityFilter === priority
+                        ? 'bg-surface-container-lowest shadow-sm text-secondary font-bold'
+                        : 'text-on-surface-variant hover:bg-surface-container-high'
+                        }`}
                     >
                       {priority !== 'All' && (
-                        <span className={`w-2 h-2 rounded-full ${
-                          priority === 'High' ? 'bg-error' : priority === 'Medium' ? 'bg-tertiary-fixed-dim' : 'bg-secondary-fixed-dim'
-                        }`}></span>
+                        <span className={`w-2 h-2 rounded-full ${priority === 'High' ? 'bg-error' : priority === 'Medium' ? 'bg-tertiary-fixed-dim' : 'bg-secondary-fixed-dim'
+                          }`}></span>
                       )}
                       {priority === 'Medium' ? 'Med' : priority}
                     </button>
@@ -450,7 +460,7 @@ const fetchAgents = async () => {
                 <div className="font-label-md text-on-surface-variant uppercase tracking-wider">Updated</div>
                 <div className="font-label-md text-on-surface-variant uppercase tracking-wider text-right">Actions</div>
               </div>
-              
+
 
               <div className="divide-y divide-outline-variant max-h-[500px] overflow-y-auto custom-scrollbar">
                 {loading ? (
@@ -463,15 +473,15 @@ const fetchAgents = async () => {
                   </div>
                 ) : (
                   filteredTickets.map((ticket) => (
-                    <div 
-                      key={ticket._id} 
+                    <div
+                      key={ticket._id}
                       className="grid grid-cols-[100px_2.5fr_1fr_120px_120px_1.2fr_180px] gap-gutter px-gutter py-md items-center hover:bg-surface-container-low transition-colors cursor-pointer group"
                       onClick={() => openChat(ticket)}
                     >
                       <div className="font-label-md text-on-surface-variant font-mono">
                         #{ticket._id.substring(ticket._id.length - 8)}
                       </div>
-                      
+
                       <div className="min-w-0">
                         <p className="font-title-lg truncate mb-xs text-on-surface">{ticket.title}</p>
                         <p className="font-body-md text-on-surface-variant truncate">{ticket.description}</p>
@@ -502,35 +512,35 @@ const fetchAgents = async () => {
                         {formatTimeAgo(ticket.updatedAt || ticket.createdAt)}
                       </div>
 
-                      <div 
+                      <div
                         className="flex justify-end gap-xs"
-                        onClick={(e) => e.stopPropagation()} 
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        <button 
+                        <button
                           onClick={() => openChat(ticket)}
                           className="p-xs text-secondary hover:bg-secondary/10 rounded-xl transition-all cursor-pointer"
                           title="View Thread"
                         >
                           {/* NEW Assign Button */}
-  <button 
-    onClick={() => setTicketToAssign(ticket)}
-    className="p-xs text-primary hover:bg-primary/10 rounded-xl transition-all cursor-pointer"
-    title="Assign to Agent"
-  >
-    <span className="material-symbols-outlined text-[20px]">person_check</span>
-  </button>
-  
-  {/* Existing View Thread Button... */}
+                          <button
+                            onClick={() => setTicketToAssign(ticket)}
+                            className="p-xs text-primary hover:bg-primary/10 rounded-xl transition-all cursor-pointer"
+                            title="Assign to Agent"
+                          >
+                            <span className="material-symbols-outlined text-[20px]">person_check</span>
+                          </button>
+
+                          {/* Existing View Thread Button... */}
                           <span className="material-symbols-outlined text-[20px]">forum</span>
                         </button>
-                        <button 
+                        <button
                           onClick={() => handleToggleStatus(ticket._id, ticket.status)}
                           className="p-xs text-on-surface-variant hover:bg-surface-container-high rounded-xl transition-all cursor-pointer"
                           title="Cycle Status"
                         >
                           <span className="material-symbols-outlined text-[20px]">sync</span>
                         </button>
-                        <button 
+                        <button
                           onClick={() => promptDelete(ticket._id)}
                           className="p-xs text-error hover:bg-error/10 rounded-xl transition-all cursor-pointer"
                           title="Override Purge"
@@ -554,7 +564,7 @@ const fetchAgents = async () => {
       </main>
 
       {/* Modals */}
-      <ChatModal 
+      <ChatModal
         isOpen={!!activeTicket}
         onClose={closeChat}
         ticket={activeTicket}
@@ -567,7 +577,7 @@ const fetchAgents = async () => {
         chatLoading={chatLoading}
         role="Admin"
       />
-      <AssignModal 
+      <AssignModal
         isOpen={!!ticketToAssign}
         onClose={() => setTicketToAssign(null)}
         onAssign={executeAssign}
@@ -575,7 +585,7 @@ const fetchAgents = async () => {
         agents={agents}
       />
 
-      <DeleteConfirmModal 
+      <DeleteConfirmModal
         isOpen={!!ticketToDelete}
         onClose={cancelDelete}
         onConfirm={executeDelete}
