@@ -8,9 +8,16 @@ const emitter = new EventTarget();
  * @param {'info'|'success'|'warning'|'error'} type
  * @param {string} [title]  - Optional bold title line
  */
-export const showToast = (message, type = 'info', title = '') => {
+/**
+ * @param {string} message       - Body text
+ * @param {'info'|'success'|'warning'|'error'} type
+ * @param {string} [title]       - Optional bold title line
+ * @param {string} [senderRole]  - 'Agent' | 'Admin' | 'Company_Owner' | 'Customer'
+ *                                  Used by ToastContainer to colour the badge icon.
+ */
+export const showToast = (message, type = 'info', title = '', senderRole = '') => {
   emitter.dispatchEvent(
-    new CustomEvent('toast', { detail: { message, type, title, id: Date.now() } })
+    new CustomEvent('toast', { detail: { message, type, title, senderRole, id: Date.now() } })
   );
 };
 
