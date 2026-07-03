@@ -71,10 +71,9 @@ const AdminControl = () => {
 
     const handleTicketUpdate = (updatedTicket) => {
       if (updatedTicket.status === 'Closed') {
-        // Remove closed ticket from active list and redirect to Previous Queries
+        // Silently remove closed ticket from the active list (it moves to Previous Queries)
         setTickets(prev => prev.filter(t => t._id !== updatedTicket._id));
         setActiveTicket(prev => prev && prev._id === updatedTicket._id ? null : prev);
-        navigate('/archive');
       } else {
         setTickets(prev => prev.map(t => t._id === updatedTicket._id ? updatedTicket : t));
         setActiveTicket(prev => prev && prev._id === updatedTicket._id ? updatedTicket : prev);
@@ -172,9 +171,8 @@ const AdminControl = () => {
     try {
       const updated = await ticketService.updateTicket(id, { status: nextStatus });
       if (nextStatus === 'Closed') {
-        // Remove from active list and redirect to Previous Queries
+        // Silently erase from the active list (ticket is now in Previous Queries)
         setTickets(prev => prev.filter(t => t._id !== id));
-        navigate('/archive');
       } else {
         setTickets(tickets.map((t) => (t._id === id ? updated : t)));
       }
