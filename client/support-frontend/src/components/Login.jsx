@@ -20,6 +20,14 @@ const CheckIcon = () => (
   </svg>
 );
 
+// ─── demo accounts (for demonstration purposes only) ────────────────────────
+const DEMO_ACCOUNTS = [
+  { role: 'Customer', email: 'theemminenceinshadow@gmail.com', password: 'Mobchara' },
+  { role: 'Admin',    email: 'IamHim@gmail.com',               password: 'Himmel'   },
+  { role: 'Agent',    email: 'alfred@wayne.com',               password: 'Butler'   },
+  { role: 'Owner',    email: 'bruce@wayne.com',                password: 'Batman'   },
+];
+
 // ─── main component ──────────────────────────────────────────────────────────
 const Login = () => {
   const navigate = useNavigate();
@@ -118,6 +126,11 @@ const Login = () => {
   const handleChange = (e) =>
     setFormData({ ...formData, [e.target.name]: e.target.value });
 
+  const fillDemo = (account) => {
+    setFormData({ email: account.email, password: account.password });
+    setError('');
+  };
+
   const goBack = () => {
     setStep('credentials');
     setSelectedOrg(null);
@@ -183,6 +196,33 @@ const Login = () => {
           <button className="ar-button" type="submit" disabled={loading}>
             {loading ? 'Verifying…' : 'Continue'}
           </button>
+
+          <style>{DEMO_CSS}</style>
+          <div className="demo-box">
+            <p className="demo-title">Demo accounts</p>
+            <p className="demo-note">
+              These credentials are provided in buttons for demonstrative
+              purposes only. Click a role to fill in its login details.
+            </p>
+            <p className="demo-note demo-note--highlight">
+              Customers: please choose <strong>Wayne Industries</strong> when
+              asked to pick a workspace. Other companies are password-protected
+              and can't be accessed without their credentials.
+            </p>
+            <div className="demo-grid">
+              {DEMO_ACCOUNTS.map((acc) => (
+                <button
+                  key={acc.role}
+                  type="button"
+                  className={`demo-btn ${formData.email === acc.email ? 'demo-btn--active' : ''}`}
+                  onClick={() => fillDemo(acc)}
+                  title={`${acc.email} / ${acc.password}`}
+                >
+                  {acc.role}
+                </button>
+              ))}
+            </div>
+          </div>
         </form>
       )}
 
@@ -190,6 +230,13 @@ const Login = () => {
       {step === 'org_picker' && (
         <div>
           <style>{ORG_PICKER_CSS}</style>
+          <style>{DEMO_CSS}</style>
+
+          <p className="demo-note demo-note--highlight">
+            Demo tip: select <strong>Wayne Industries</strong> to explore the
+            site. Other companies are password-protected and can't be used
+            without their credentials.
+          </p>
 
           {orgs.length === 0 ? (
             <p style={{ color: 'var(--ar-muted)', fontSize: 14 }}>
@@ -304,6 +351,79 @@ const ORG_PICKER_CSS = `
 .op-list::-webkit-scrollbar { width: 4px; }
 .op-list::-webkit-scrollbar-track { background: transparent; }
 .op-list::-webkit-scrollbar-thumb { background: var(--ar-line); border-radius: 2px; }
+`;
+
+// ── demo account button styles ───────────────────────────────────────────────
+const DEMO_CSS = `
+.demo-box {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--ar-line);
+}
+
+.demo-title {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ar-accent);
+}
+
+.demo-note {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ar-muted);
+}
+
+.demo-note--highlight {
+  padding: 10px 12px;
+  border-left: 3px solid var(--ar-accent);
+  background: rgba(168,115,47,0.08);
+  color: var(--ar-ink-text);
+}
+
+.demo-note--highlight strong { color: var(--ar-accent-dark); }
+
+.demo-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.demo-btn {
+  padding: 9px 6px;
+  border: 1.5px solid var(--ar-line);
+  border-radius: 6px;
+  background: transparent;
+  font-family: var(--ar-sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ar-ink-text);
+  cursor: pointer;
+  transition: border-color 0.18s, background 0.18s, color 0.18s;
+}
+
+.demo-btn:hover {
+  border-color: var(--ar-accent);
+  color: var(--ar-accent-dark);
+}
+
+.demo-btn--active {
+  border-color: var(--ar-accent);
+  background: rgba(168,115,47,0.08);
+  color: var(--ar-accent-dark);
+}
+
+.demo-btn:focus-visible {
+  outline: 2px solid var(--ar-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  .demo-grid { grid-template-columns: repeat(2, 1fr); }
+}
 `;
 
 export default Login;
